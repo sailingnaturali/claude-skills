@@ -14,7 +14,10 @@ it to npm. Mirror a clean reference: [`openwatersio/signalk-tides`](https://gith
 Public repo, npm package, MIT, **zero runtime deps where possible**. Files: `index.js` (or
 TS `src/` built with `tsc`), `package.json`, `LICENSE`, `README.md`, `.gitignore`
 (`node_modules`, `*.tgz`), tests (`index.test.js` via `node:test`, or `test/` via `vitest`),
-`.github/workflows/{test.yml,publish.yml}`.
+`.github/workflows/{test.yml,publish.yml}`. A workflow on `pull_request_target` (a labeler, a
+stale bot) may only read PR metadata and edit labels or comments, never check out or run the
+PR's code. In a public repo GitHub runs it only where a policy allows it, so in the SignalK org
+ask the maintainers before adding one (see the `repo-scaffold` skill, section 6).
 
 `package.json` essentials — a missing `files` ships *nothing* because `.gitignore` excludes the build:
 ```json

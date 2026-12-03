@@ -488,6 +488,18 @@ nothing simply excludes nothing.
 gh label create skip-changelog --color ededed --description "Left out of the release notes"
 ```
 
+**A labelling workflow runs on `pull_request_target`, and it must never run the PR's code.** A
+label written from a fork's PR needs a write token, which `pull_request` doesn't get for forks,
+so such workflows use `pull_request_target`. That event runs with the base repository's token
+and secrets. So the workflow may read the PR's metadata (title, labels, author) and edit
+labels or comments, nothing more: no `actions/checkout` of the PR head, no `npm install` or
+script from the branch, no PR text interpolated into a `run:` line (pass it through `env:`).
+Anything that builds or tests the PR belongs in a separate `pull_request` workflow.
+**Since 2 December 2026, GitHub blocks `pull_request_target` workflows in public repos unless
+a policy allows them.** An organization that allows them per workflow file (the SignalK org
+does, for its labelers and stale bots) has to add a policy for each new one, so ask the org's
+maintainers before you add one, and keep every existing one metadata-only.
+
 ## 7. CodeRabbit: don't let it ask for docstrings
 
 CodeRabbit runs a **docstring coverage check** by default (`warning`, 80 % threshold) and offers
