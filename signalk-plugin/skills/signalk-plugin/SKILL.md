@@ -439,8 +439,7 @@ metadata with `app.setDefaultMetadata(path, meta)` in `start()`:
   Without a category the server picks one from the unit, and for `m` that is distance: tide
   heights then show in nautical miles in the nautical presets (a 0.5 m tide reads
   "0.0 nmi"). A water level belongs in `depth`.
-- **How staleness should treat it.** From signalk-server 2.38.0 this covers every value,
-  strings and booleans included (before that the server never timed those out), so an
+- **How staleness should treat it.** From signalk-server 2.38.0 this covers ordinary periodic values, strings and booleans included (identity paths remain exempt), so an
   on/off state or a timestamp you send only on change is blanked to `null` once the timeout
   passes, unless you mark it:
   - `updateContract: 'event'` for a value you send only when it changes (a state, an on/off
