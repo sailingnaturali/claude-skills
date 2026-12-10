@@ -439,19 +439,21 @@ metadata with `app.setDefaultMetadata(path, meta)` in `start()`:
   Without a category the server picks one from the unit, and for `m` that is distance: tide
   heights then show in nautical miles in the nautical presets (a 0.5 m tide reads
   "0.0 nmi"). A water level belongs in `depth`.
-- **How staleness should treat it** — only matters for numbers and objects; string and
-  boolean values are never timed out:
-  - `updateContract: 'event'` for a value you send only when it changes (a state, a
-    setting, a computed result that stays put). Silence then means "unchanged", never stale.
+- **How staleness should treat it.** From signalk-server 2.38.0 this covers ordinary periodic values, strings and booleans included (identity paths remain exempt), so an
+  on/off state or a timestamp you send only on change is blanked to `null` once the timeout
+  passes, unless you mark it:
+  - `updateContract: 'event'` for a value you send only when it changes (a state, an on/off
+    flag, a "last seen" timestamp, a setting, a computed result that stays put). Silence then
+    means "unchanged", never stale.
   - `updateContract: 'periodic'` for a value you send on a schedule. That is the default, so
     you can usually leave it out — but the server treats some prefixes as event data
     (`navigation.anchor`, `navigation.course`, `navigation.home`, `design`,
     `communication`, …): a periodic value there is never timed out, even with a
     `timeout`, unless you say so.
   - a periodic path's **`timeout`**, in seconds: a few times your publish interval, or `0`
-    to exempt it. Without one the spec's timeout applies, else the server's default, 60 s
-    out of the box — a value published every 60 s then can time out just before each
-    update.
+    to exempt it. Without one the spec's timeout applies, else the server's default (60 s up to
+    2.38.0, 75 s on current master): a value published about that often can time out just
+    before each update.
   - `timeout: 'auto'` lets the server learn the rate, but during its warm-up (up to 30 s,
     and at least two updates) it uses the server's default, and it never learns more than 300 s.
     For a value sent less often than once a minute, give a number instead.
@@ -503,7 +505,9 @@ void (async () => {
 *`setDefaultMetadata` (server 2.30.0+) and the timeout enforcer (2.31.0+, off unless the user
 enables Enforce Data Timeouts, applied to `vessels.self` only) verified against
 signalk-server 2.35.1 `src/interfaces/plugins.ts`, `src/staleness.ts` and
-`src/unitpreferences/resolver.ts`, October 2026. The tide-height category from
+`src/unitpreferences/resolver.ts`, October 2026. Strings and booleans timed out from 2.38.0 and
+the 75 s default checked against `src/staleness.ts` at 2.37.0, 2.38.0 and master, December
+2026. The tide-height category from
 [openwatersio/signalk-tides#179](https://github.com/openwatersio/signalk-tides/pull/179).*
 
 ## 13. Heavy work goes to a worker thread
