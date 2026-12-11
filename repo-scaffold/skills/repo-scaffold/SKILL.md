@@ -1,6 +1,6 @@
 ---
 name: repo-scaffold
-description: Use when creating a repository or upgrading its scaffolding — agent context files, line-ending normalization, format/lint CI, container CVE scanning, tag-triggered publishing, release automation, and generated release notes. Encodes the working set from maintained repos, CLAUDE.md importing AGENTS.md via the @-syntax (a plain link does not load), .gitattributes eol=lf (the Windows-CI "Delete ␍" fix), prettier+eslint as a read-only CI gate, a weekly Trivy scan of the published image (no severity filter: the action ignores it for SARIF) with an apt-get upgrade at build so a release fixes what it finds, tag globs as a coarse filter backed by a mandatory in-job semver check, prerelease-safe latest, the verified release-please adoption path (token-cascade dispatch, the Actions-may-create-PRs setting, concurrency, issues-write), label-categorized release notes, and a code-explains-itself rule in AGENTS.md with CodeRabbit's docstring check and docstring generation turned off.
+description: Use when creating a repository or upgrading its scaffolding — agent context files, line-ending normalization, format/lint CI, container CVE scanning, tag-triggered publishing, release automation, and generated release notes. Encodes the working set from maintained repos, CLAUDE.md importing AGENTS.md via the @-syntax (a plain link does not load), .gitattributes eol=lf (the Windows-CI "Delete ␍" fix), prettier+eslint as a read-only CI gate, a weekly Trivy scan of the published image (no severity filter: the action ignores it for SARIF) with an apt-get upgrade at build so a release fixes what it finds, tag globs as a coarse filter backed by a mandatory in-job semver check, prerelease-safe latest, the verified release-please adoption path (token-cascade dispatch, the Actions-may-create-PRs setting, concurrency, issues-write), label-categorized release notes (with the pull_request_target policy a labeler needs since December 2026, and the workflow set and settings of a plugin repo), and a code-explains-itself rule in AGENTS.md with CodeRabbit's docstring check and docstring generation turned off.
 ---
 
 # Repo scaffolding that pays rent
@@ -499,6 +499,58 @@ Anything that builds or tests the PR belongs in a separate `pull_request` workfl
 a policy allows them.** An organization that allows them per workflow file (the SignalK org
 does, for its labelers and stale bots) has to add a policy for each new one, so ask the org's
 maintainers before you add one, and keep every existing one metadata-only.
+
+**On a repo of your own, add that policy yourself, or the labeler silently stops.** The
+blocked workflow never starts, so there is no red run to notice: PRs simply stay unlabelled,
+and the next release lists every change under "Other". Allow `pull_request_target` for the
+labeler's file only:
+
+```json
+{
+  "name": "label-by-title",
+  "enforcement": "active",
+  "conditions": {
+    "workflow_path": { "include": [".github/workflows/label-by-title.yml"], "exclude": [] }
+  },
+  "rules": [
+    { "type": "restrict_action_events",
+      "parameters": { "allowed_events": ["pull_request_target"] } }
+  ]
+}
+```
+
+```bash
+gh api "repos/<owner>/<repo>/actions/policies"                                   # what is there
+gh api -X POST "repos/<owner>/<repo>/actions/policies" --input policy.json
+```
+
+PRs merged while it was missing need their labels by hand (`enhancement` for `feat`/`perf`,
+`bug` for `fix`/`revert`), then a re-run of release-please (`gh api -X POST
+repos/<owner>/<repo>/actions/workflows/release-please.yml/dispatches -f ref=main`) so the
+standing release PR picks them up.
+
+**Keep the PR title on one line.** A title set from a file (`--title "$(cat title.txt)"` is
+fine, `-F title=@title.txt` through the API keeps the file's trailing newline) still labels
+correctly, but the release notes break the line: the change's text and its `by @author in
+…/pull/N` land on two lines. Strip the newline (`tr -d '\n'`) or edit the title before the
+release PR is merged.
+
+### The workflow set of a plugin repo
+
+A Node plugin repo following this skill carries four workflows and three settings:
+
+| File | Trigger | Does |
+|---|---|---|
+| `ci.yml` | `push` to `main`, `pull_request` | lint, typecheck, build, test; for a SignalK plugin, SignalK's reusable plugin CI on Node 24 and 26 (see the `signalk-registry` skill, Check 4) with `engines.node` `>=24` |
+| `label-by-title.yml` | `pull_request_target` | labels from the PR title only, no checkout (above) |
+| `release-please.yml` | `push` to `main`, `workflow_dispatch` | the standing release PR, the tag and the GitHub Release; dispatches `publish.yml` (section 5) |
+| `publish.yml` | `workflow_dispatch` from release-please, tag | `npm publish` through OIDC trusted publishing, `id-token: write`, no `NPM_TOKEN` (section 5) |
+
+Settings, once per repo: **Allow GitHub Actions to create and approve pull requests**
+(release-please, section 5), the **`pull_request_target` policy** for `label-by-title.yml`
+(above), and the npm **trusted publisher** bound to `publish.yml` (after the first manual
+publish of a new package). Missing any of the three fails quietly or late: a release PR
+that never appears, unlabelled notes, or a publish that is refused only on the first release.
 
 ## 7. CodeRabbit: don't let it ask for docstrings
 
