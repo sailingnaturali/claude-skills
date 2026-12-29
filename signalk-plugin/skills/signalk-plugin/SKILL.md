@@ -1,6 +1,6 @@
 ---
 name: signalk-plugin
-description: Use when authoring and publishing a SignalK server plugin to npm — the @signalk/server-api patterns that actually work (resource provider vs router, deltas, vessel position), the ESM package scaffold, TypeBox config schemas (which package, and why), webapp state that survives navigation, typechecking a Vite build (Vite only transpiles, so type errors accumulate invisibly), the app icon that 404s because a Vite root disables the default publicDir, the no-install-scripts rule (app-store installs pass --ignore-scripts and npm 12 gates dependency scripts — containerize heavy parts instead), plugin-to-plugin coordination through PropertyValues, metadata for the paths a plugin publishes (units, description, display category, event vs periodic and timeout, so data-timeout enforcement doesn't blank them), moving heavy or synchronous work to a worker thread so it doesn't stall the server's event loop, bounded memory so one plugin can't get the whole server OOM-killed, opening routes to readonly and readwrite users instead of admins only (router.access, a webapp that greys out what the user can't do), plugins that run on install with working defaults (enabled-by-default, merging schema defaults the server doesn't apply), touch-first webapps and config forms, and npm OIDC trusted publishing (including the new-package first-publish chicken-and-egg).
+description: Use when authoring and publishing a SignalK server plugin to npm — what to check before writing one (an existing plugin to improve, plugin vs server, v2 APIs for operations, an RFC for a new shared path, a README that says what it does and does not do), the @signalk/server-api patterns that actually work (resource provider vs router, deltas, vessel position), the ESM package scaffold, TypeBox config schemas (which package, and why), webapp state that survives navigation, typechecking a Vite build (Vite only transpiles, so type errors accumulate invisibly), the app icon that 404s because a Vite root disables the default publicDir, the no-install-scripts rule (app-store installs pass --ignore-scripts and npm 12 gates dependency scripts — containerize heavy parts instead), plugin-to-plugin coordination through PropertyValues, metadata for the paths a plugin publishes (units, description, display category, event vs periodic and timeout, so data-timeout enforcement doesn't blank them), moving heavy or synchronous work to a worker thread so it doesn't stall the server's event loop, bounded memory so one plugin can't get the whole server OOM-killed, opening routes to readonly and readwrite users instead of admins only (router.access, a webapp that greys out what the user can't do), plugins that run on install with working defaults (enabled-by-default, merging schema defaults the server doesn't apply), touch-first webapps and config forms, and npm OIDC trusted publishing (including the new-package first-publish chicken-and-egg).
 ---
 
 # Author & publish a SignalK plugin
@@ -8,6 +8,41 @@ description: Use when authoring and publishing a SignalK server plugin to npm �
 Hard-won notes for building a [SignalK](https://signalk.org) Node-server plugin and shipping
 it to npm. Mirror a clean reference: [`openwatersio/signalk-tides`](https://github.com/openwatersio/signalk-tides)
 (TypeScript) is the best one to read for the `@signalk/server-api` calls.
+
+## Before you write code: find the right place
+
+Writing a plugin is cheap now; reviewing, maintaining and choosing between near-duplicates is
+not. Answer these before scaffolding, and stop to ask the person you work for when an answer is
+not clear from the docs. The longer version, with Signal K's strategy, the settled
+specification decisions and the open RFCs, is the community draft
+[htool/signalk-ai-approach](https://github.com/htool/signalk-ai-approach) (verified December
+2026); read it before a change to the server or to a shared path.
+
+- **Does it exist already?** Search the App Store, the
+  [plugin registry](https://signalk.org/signalk-plugin-registry/) and GitHub. If a plugin does
+  most of the job, improve it (an issue or PR there) instead of publishing a second one. A new
+  plugin needs a reason the existing one cannot be extended.
+- **Plugin or server?** New functionality starts as a plugin. The server core is connections,
+  the data model (sources, priorities, metadata, staleness), the APIs, plugin and webapp
+  management, and security. A change there starts as an issue on
+  [signalk-server](https://github.com/SignalK/signalk-server), not as a surprise PR.
+- **Use the shared vocabulary.** Write the specification's paths in SI units, with metadata
+  (section 12). For an operation a v2 API covers (course, resources, autopilot, notifications,
+  weather, history, radar), call the API or register as its provider; do not write its paths
+  yourself, or two plugins end up disagreeing about the course.
+- **A new shared path or API is an RFC.** If other plugins or apps will read it, propose it as
+  an issue on the [specification](https://github.com/SignalK/specification) (data model) or on
+  signalk-server (server API) before shipping it. A path only your plugin reads can stay
+  private.
+- **Missing data is `null`.** Publish `null` when a value is lost, never a last known value as
+  if it were fresh.
+- **The README says what it does and what it does not.** Both, in plain words a boater
+  understands, kept in step with the code. Widening the scope later is a decision to make out
+  loud, after checking which other plugins already cover that ground.
+- **Ask for the access you need and no more.** Nothing leaves the boat unless the boater turns
+  it on.
+- **Say whether you will maintain it.** If not, make it easy to take over, and deprecate it
+  rather than leave it to rot.
 
 ## 1. Scaffold
 
