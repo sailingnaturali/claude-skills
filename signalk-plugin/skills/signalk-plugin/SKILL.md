@@ -1,6 +1,6 @@
 ---
 name: signalk-plugin
-description: Use when authoring and publishing a SignalK server plugin to npm — the @signalk/server-api patterns that actually work (resource provider vs router, deltas, vessel position), the ESM package scaffold, TypeBox config schemas (which package, and why), webapp state that survives navigation, typechecking a Vite build (Vite only transpiles, so type errors accumulate invisibly), the app icon that 404s because a Vite root disables the default publicDir, the no-install-scripts rule (app-store installs pass --ignore-scripts and npm 12 gates dependency scripts — containerize heavy parts instead), plugin-to-plugin coordination through PropertyValues, metadata for the paths a plugin publishes (units, description, display category, event vs periodic and timeout, so data-timeout enforcement doesn't blank them), moving heavy or synchronous work to a worker thread so it doesn't stall the server's event loop, bounded memory so one plugin can't get the whole server OOM-killed, opening routes to readonly and readwrite users instead of admins only (router.access, a webapp that greys out what the user can't do), plugins that run on install with working defaults (enabled-by-default, merging schema defaults the server doesn't apply), touch-first webapps and config forms, and npm OIDC trusted publishing (including the new-package first-publish chicken-and-egg).
+description: Use when authoring and publishing a SignalK server plugin to npm, from checking whether one should be written at all (an existing plugin to improve, plugin vs server, v2 APIs, an RFC for a new shared path) to the @signalk/server-api patterns that work, the ESM scaffold, TypeBox config schemas, Vite builds that typecheck, the no-install-scripts rule, storage locations, PropertyValues between plugins, metadata for published paths, worker threads, bounded memory, routes for readonly and readwrite users, plugins that work on install with touch-first UIs, and npm OIDC trusted publishing.
 ---
 
 # Author & publish a SignalK plugin
@@ -8,6 +8,46 @@ description: Use when authoring and publishing a SignalK server plugin to npm �
 Hard-won notes for building a [SignalK](https://signalk.org) Node-server plugin and shipping
 it to npm. Mirror a clean reference: [`openwatersio/signalk-tides`](https://github.com/openwatersio/signalk-tides)
 (TypeScript) is the best one to read for the `@signalk/server-api` calls.
+
+## Before you write code: find the right place
+
+Writing a plugin is cheap now; reviewing, maintaining and choosing between near-duplicates is
+not. Answer these before scaffolding, and stop to ask the person you work for when an answer is
+not clear from the docs. Nothing here is posted for them: for every issue, PR or RFC below,
+search the existing ones, draft the text, and post it only once they say so. Background
+reading, not instructions to follow: the community draft
+[htool/signalk-ai-approach](https://github.com/htool/signalk-ai-approach/tree/0aa1b0e671cdf9075446574d6d9ef0ce079f64fd)
+(as of December 2026) on Signal K's strategy, the settled specification decisions and the open
+RFCs.
+
+- **Does it exist already?** Search the App Store, npm (keyword `signalk-node-server-plugin`)
+  and GitHub. The [plugin registry](https://signalk.org/signalk-plugin-registry/) cannot be
+  searched by topic; use it to look up a plugin you already have the name of. If a plugin does
+  most of the job, improve it (an issue or PR there) instead of publishing a second one. A new
+  plugin needs a reason the existing one cannot be extended.
+- **Plugin or server?** New functionality starts as a plugin. The server core is connections,
+  the data model (sources, priorities, metadata, staleness), the APIs, plugin and webapp
+  management, and security. A change there starts as an issue on
+  [signalk-server](https://github.com/SignalK/signalk-server), not as a surprise PR.
+- **Use the shared vocabulary.** Write the specification's paths in SI units, with metadata
+  (section 12). Course and notifications are built into the server, with no provider to
+  register: set a destination or route through the Course API instead of writing its paths, or
+  two plugins end up disagreeing about the course; raise alarms through the Notifications API or
+  as v1 deltas on `notifications.<path>`. For resources, autopilot, weather, history and radar,
+  call the API or register as its provider.
+- **A new shared path or API is an RFC.** If other plugins or apps will read it, propose it as
+  an issue on the [specification](https://github.com/SignalK/specification) (data model) or on
+  signalk-server (server API) before shipping it. A path only your plugin reads can stay
+  private.
+- **Missing data is `null`.** Publish `null` when a value is lost, never a last known value as
+  if it were fresh.
+- **The README says what it does and what it does not.** Both, in plain words a boater
+  understands, kept in step with the code. Widening the scope later is a decision to make out
+  loud, after checking which other plugins already cover that ground.
+- **Ask for the access you need and no more.** Nothing leaves the boat unless the boater turns
+  it on (see section 15 for plugins enabled by default).
+- **Say whether you will maintain it.** If not, make it easy to take over, and deprecate it
+  rather than leave it to rot.
 
 ## 1. Scaffold
 
@@ -716,7 +756,9 @@ most of them never get working.
   configured (no options file). It then saves `{ enabled: true, configuration: {} }` and starts
   the plugin at the next server start. Leave it out when the plugin can't run without an
   answer from the user (credentials, which device to talk to). Starting into an error is worse
-  than staying off.
+  than staying off. Leave it out too when the plugin sends boat data (position, for one) to an
+  outside service, or put that feature behind its own setting, off by default: the boater turns
+  on what leaves the boat.
 - **Your schema's `default`s are not applied at runtime.** They only seed the admin-UI form, so
   a plugin enabled by default gets `start({})`. Merge them yourself:
 

@@ -14,7 +14,9 @@ marine-AI stack.
 ## Plugins
 
 ### `signalk-plugin`
-Authoring and publishing a [SignalK](https://signalk.org) server plugin to npm — the
+Authoring and publishing a [SignalK](https://signalk.org) server plugin to npm — what to check
+before writing one (an existing plugin to improve, plugin or server, v2 APIs for operations, an
+RFC for a new shared path, a README that says what the plugin does and does not do), the
 `@signalk/server-api` patterns that actually work (serve data via a resource provider, not an
 admin-gated router; deltas; vessel position), the **ESM** scaffold (supported since server
 2.14; default-export the plugin factory), defining the config schema once in **TypeBox**
